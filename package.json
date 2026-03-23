@@ -1,0 +1,13 @@
+{
+  "dependencies": {
+    "firebase": "^10.11.0"
+  },
+  "scripts": {
+    "start": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "devDependencies": {
+    "vite": "^8.0.2"
+  }
+}

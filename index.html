@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mark Analyzing System - Specialized</title>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+    
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.23/jspdf.plugin.autotable.min.js"></script>
+    
+    <script type="module" src="index.js"></script>
+
+    <style>
+        :root {
+            --overlay-student: rgba(41, 128, 185, 0.7);
+            --overlay-staff: rgba(17, 153, 142, 0.75);
+            --overlay-admin: rgba(44, 62, 80, 0.85); 
+            --glass: rgba(255, 255, 255, 0.12);
+            --glass-border: rgba(255, 255, 255, 0.2);
+        }
+
+        #intro-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: #020617; display: flex; justify-content: center; align-items: center;
+            z-index: 5000; transition: opacity 1s ease, visibility 1s; overflow: hidden;
+        }
+
+        #intro-canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; opacity: 0.4; }
+        .intro-content { position: relative; z-index: 5001; text-align: center; color: white; }
+        .intro-logo { font-size: 80px; margin-bottom: 10px; animation: pulseGlow 2s infinite ease-in-out; }
+        .intro-title { font-size: 2.8rem; font-weight: 600; letter-spacing: 3px; background: linear-gradient(to right, #fff, #3498db, #2ecc71); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .intro-bar { width: 300px; height: 4px; background: rgba(255,255,255,0.1); border-radius: 10px; margin: 25px auto; overflow: hidden; }
+        .intro-progress { width: 0%; height: 100%; background: linear-gradient(90deg, #3498db, #2ecc71); animation: loadProgress 2.8s forwards ease-in-out; }
+
+        @keyframes loadProgress { 0% { width: 0%; } 100% { width: 100%; } }
+        @keyframes pulseGlow { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.1); opacity: 0.8; } }
+
+        body {
+            font-family: 'Poppins', sans-serif; margin: 0; min-height: 100vh;
+            display: flex; justify-content: center; align-items: center;
+            transition: background 0.8s ease; background-size: cover; background-position: center; background-attachment: fixed;
+            background-image: linear-gradient(var(--overlay-student), var(--overlay-student)), url('https://images.unsplash.com/photo-1523240795612-9a054b0db644?q=80&w=1920');
+        }
+
+        .container {
+            background: var(--glass); backdrop-filter: blur(15px); -webkit-backdrop-filter: blur(15px);
+            border: 1px solid var(--glass-border); border-radius: 24px;
+            padding: 2.5rem; width: 90%; max-width: 950px;
+            box-shadow: 0 25px 50px rgba(0,0,0,0.4); text-align: center; color: white;
+            opacity: 0; transform: translateY(30px); transition: all 1s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        body.loaded .container { opacity: 1; transform: translateY(0); }
+
+        #role-selector button { border: 2px solid white; background: transparent; color: white; padding: 10px 25px; border-radius: 30px; margin: 8px; font-weight: 600; cursor: pointer; transition: 0.3s; }
+        #role-selector button.active { background: white; color: #1e293b; }
+
+        .staff-type-container { display: flex; justify-content: center; align-items: center; gap: 20px; background: rgba(255, 255, 255, 0.1); padding: 12px; border-radius: 15px; width: fit-content; margin: 0 auto 20px auto; }
+        input { background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255,255,255,0.2); border-radius: 12px; padding: 14px; color: white; width: 85%; margin-bottom: 15px; outline: none; }
+
+        .btn-action { background: #fff; color: #1e293b; padding: 12px 25px; border-radius: 10px; font-weight: 600; border: none; cursor: pointer; transition: 0.3s; margin: 5px; }
+        .btn-delete { background: #ff4757; color: white; padding: 5px 10px; border-radius: 5px; border: none; cursor: pointer; }
+        .btn-approve { background: #2ecc71; color: white; padding: 5px 10px; border-radius: 5px; border: none; cursor: pointer; }
+        .btn-edit { background: #3498db; color: white; padding: 5px 10px; border-radius: 5px; border: none; cursor: pointer; }
+
+        .admin-card { background: rgba(0,0,0,0.25); padding: 20px; border-radius: 15px; margin-top: 15px; text-align: left; }
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; background: rgba(255,255,255,0.95); border-radius: 10px; overflow: hidden; color: #1e293b; }
+        th, td { padding: 12px; border-bottom: 1px solid #ddd; font-size: 0.85rem; text-align: left; }
+        th { background: #f1f5f9; color: #334155; }
+
+        .hidden { display: none !important; }
+        .footer-tag { position: fixed; bottom: 15px; font-size: 13px; color: white; opacity: 0.7; }
+        #chart-box { background: white; padding: 20px; border-radius: 18px; margin: 25px 0; display: none; }
+        .role-badge { background: rgba(255,255,255,0.2); padding: 5px 15px; border-radius: 20px; font-size: 0.8rem; display: inline-block; margin-bottom: 10px; }
+    </style>
+</head>
+<body>
+
+    <div id="intro-overlay">
+        <canvas id="intro-canvas"></canvas>
+        <div class="intro-content">
+            <div class="intro-logo">📊</div>
+            <h1 class="intro-title">Mark Analyzing System</h1>
+            <div class="intro-bar"><div class="intro-progress"></div></div>
+            <p style="text-transform: uppercase; letter-spacing: 4px; font-size: 0.7rem; opacity: 0.8;">Asmitha Mandira Systems</p>
+        </div>
+    </div>
+
+    <div id="login-screen" class="container">
+        <h1 id="portal-title">🎓 Student Portal</h1>
+        <div id="role-selector">
+            <button id="btn-student" onclick="selectRole('student')" class="active">Student</button>
+            <button id="btn-staff" onclick="selectRole('staff')">Staff</button>
+            <button id="btn-admin" onclick="selectRole('admin')">Admin</button>
+        </div>
+
+        <div id="auth-form" style="margin-top: 30px;">
+            <div id="staff-reg-options" class="hidden staff-type-container">
+                <label style="cursor:pointer"><input type="radio" name="staffType" value="Lecturer" checked> 👨‍🏫 Lecturer</label>
+                <label style="cursor:pointer; margin-left:15px;"><input type="radio" name="staffType" value="Demonstrator"> 🔬 Demonstrator</label>
+            </div>
+            <input type="text" id="username" placeholder="Reg No / Username">
+            <div id="subject-field" class="hidden"><input type="text" id="subjectCode" placeholder="Subject Code (e.g., CS101)"></div>
+            <input type="password" id="password" placeholder="Access Key">
+            <button onclick="handleAuth()" class="btn-action" id="auth-btn" style="width:90%">Enter System</button>
+            <p id="toggle-text">New user? <span onclick="toggleAuthMode(true)" style="text-decoration:underline; cursor:pointer;">Register Account</span></p>
+        </div>
+    </div>
+
+    <div id="dashboard" class="container hidden">
+        <div id="user-badge" class="role-badge">Role</div>
+        <h2 id="welcome-msg">Portal</h2>
+        <div id="sub-tag" style="opacity:0.8; font-weight: 600;"></div>
+        <hr style="opacity:0.1; margin:20px 0;">
+
+        <div id="admin-panel" class="hidden">
+            <div id="main-admin-only" class="hidden admin-card">
+                <h4>System Management: Sub-Admins</h4>
+                <div style="display: flex; gap: 10px; margin-bottom: 15px;">
+                    <input type="text" id="subAdminUser" placeholder="New Admin Username" style="width:40%; margin-bottom:0;">
+                    <input type="password" id="subAdminPass" placeholder="Password" style="width:40%; margin-bottom:0;">
+                    <button onclick="addSubAdmin()" class="btn-action" style="margin:0;">Add</button>
+                </div>
+                <table id="subAdminTable">
+                    <thead><tr><th>Admin Username</th><th>Role</th><th>Action</th></tr></thead>
+                    <tbody id="subAdminBody"></tbody>
+                </table>
+            </div>
+
+            <div class="admin-card">
+                <h3>🔔 Pending Requests (Staff & Students)</h3>
+                <table id="pendingTable">
+                    <thead><tr><th>User</th><th>Role</th><th>Subject</th><th>Action</th></tr></thead>
+                    <tbody id="pendingBody"></tbody>
+                </table>
+            </div>
+
+            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:20px;">
+                <div class="admin-card">
+                    <h3>👨‍🏫 Active Staff</h3>
+                    <table id="activeStaffTable">
+                        <thead><tr><th>Name</th><th>Subject</th><th>Action</th></tr></thead>
+                        <tbody id="activeStaffBody"></tbody>
+                    </table>
+                </div>
+                <div class="admin-card">
+                    <h3>🎓 Active Students</h3>
+                    <table id="activeStudentTable">
+                        <thead><tr><th>Reg No</th><th>Action</th></tr></thead>
+                        <tbody id="activeStudentBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <div id="staff-entry" class="hidden">
+            <div id="lecturer-fields" class="hidden admin-card">
+                <p>Final Exam Marks (60% Weight)</p>
+                <input type="text" id="stuRegL" placeholder="Student Reg No" style="width:45%">
+                <input type="number" id="examMark" placeholder="Mark (0-100)" style="width:45%">
+            </div>
+            <div id="demonstrator-fields" class="hidden admin-card">
+                <p>CA Marks (40% Weight)</p>
+                <input type="text" id="stuRegD" placeholder="Student Reg No" style="width:90%">
+                <div style="display: flex; gap: 10px; justify-content: center;">
+                    <input type="number" id="vivaMark" placeholder="Viva (30%)" style="width:28%">
+                    <input type="number" id="assignMark" placeholder="Assign (30%)" style="width:28%">
+                    <input type="number" id="practiceMark" placeholder="Prac (40%)" style="width:28%">
+                </div>
+            </div>
+            <button onclick="saveMarks()" class="btn-action" style="background:#3498db; color:white; width:90%">Update Record</button>
+        </div>
+
+        <div id="report-section" class="admin-card">
+            <button id="analyticsBtn" onclick="toggleAnalytics()" class="btn-action" style="background:#f1c40f;">📈 Analytics</button>
+            <div id="chart-box"><canvas id="markChart"></canvas></div>
+            <table id="markTable">
+                <thead><tr><th>Subject</th><th>Reg No</th><th>Exam</th><th>Prac</th><th>Total</th><th>Status</th></tr></thead>
+                <tbody id="markBody"></tbody>
+            </table>
+            <button id="finalizeBtn" onclick="finalizeAll()" class="btn-action hidden" style="background:#e67e22; color:white;">Publish Results</button>
+            <button onclick="exportPDF()" class="btn-action" style="background:#2c3e50; color:white;">📄 Export PDF</button>
+        </div>
+
+        <button onclick="location.reload()" class="btn-action" style="background:#ef4444; color:white; margin-top:20px;">Sign Out</button>
+    </div>
+
+    <div class="footer-tag">System Architect :- <b>Asmitha Mandira</b></div>
+
+    <script>
+        // Intro Animation logic remains in HTML for speed
+        const canvas = document.getElementById('intro-canvas');
+        const ctx = canvas.getContext('2d');
+        let bars = [];
+        function initIntro() {
+            canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+            for(let i=0; i<50; i++) bars.push({ x: Math.random() * canvas.width, y: canvas.height, width: Math.random() * 20 + 5, height: Math.random() * canvas.height * 0.5, speed: Math.random() * 2 + 1, color: Math.random() > 0.5 ? '#3498db' : '#2ecc71' });
+        }
+        function animateIntro() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            bars.forEach(b => { ctx.fillStyle = b.color; ctx.globalAlpha = 0.2; ctx.fillRect(b.x, canvas.height - b.height, b.width, b.height); b.height += b.speed; if(b.height > canvas.height) b.height = 0; });
+            requestAnimationFrame(animateIntro);
+        }
+
+        window.addEventListener('load', () => {
+            initIntro(); animateIntro();
+            setTimeout(() => {
+                document.getElementById('intro-overlay').style.opacity = '0';
+                setTimeout(() => { document.getElementById('intro-overlay').style.visibility = 'hidden'; document.body.classList.add('loaded'); }, 1000);
+            }, 2500);
+        });
+    </script>
+</body>
+</html>
